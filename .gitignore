@@ -1,0 +1,17 @@
+build/
+build-*/
+cmake-build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+compile_commands.json
+.cache/
+.vscode/
+.idea/
+*.wal
+data/
+minio-data/
+.DS_Store

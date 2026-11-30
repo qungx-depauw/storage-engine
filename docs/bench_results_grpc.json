@@ -1,0 +1,9 @@
+{
+  "transport": "grpc", "threads": 16, "ops": 30000, "read_ratio": 0.5, "keys": 5000, "value_size": 256,
+  "ring_remap_percent_adding_4th_node": 23.43,
+  "scenarios": [
+    {"name": "1 node (no cluster hop)", "nodes": 1, "ops": 30000, "ok": 30000, "failed": 0, "seconds": 36.4875, "ops_per_sec": 822.2, "p50_ms": 5.10268, "p95_ms": 85.7761, "p99_ms": 161.755, "max_ms": 409.31, "rpc_faults": 0, "store_faults": 0, "retries": 0, "cache_hits": 24750, "cache_misses": 212810, "sstables": 73, "keys_per_node": {"n1": 5000}},
+    {"name": "3-node cluster", "nodes": 3, "ops": 30000, "ok": 30000, "failed": 0, "seconds": 15.6105, "ops_per_sec": 1921.78, "p50_ms": 6.11353, "p95_ms": 23.364, "p99_ms": 35.8268, "max_ms": 74.751, "rpc_faults": 0, "store_faults": 0, "retries": 0, "cache_hits": 21793, "cache_misses": 59979, "sstables": 75, "keys_per_node": {"n1": 1868, "n2": 1574, "n3": 1558}},
+    {"name": "3-node cluster + fault injection", "nodes": 3, "ops": 30000, "ok": 30000, "failed": 0, "seconds": 16.4846, "ops_per_sec": 1819.88, "p50_ms": 6.19252, "p95_ms": 25.2075, "p99_ms": 40.2374, "max_ms": 135.133, "rpc_faults": 1026, "store_faults": 20363, "retries": 1026, "cache_hits": 24110, "cache_misses": 60932, "sstables": 77, "keys_per_node": {"n1": 1868, "n2": 1574, "n3": 1558}}
+  ]
+}

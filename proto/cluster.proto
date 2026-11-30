@@ -1,0 +1,88 @@
+// Cluster RPC surface for Checkpoint 4: multi-node coordination over gRPC.
+//
+// Every node runs this service. A client may call Put/Get/Delete on ANY
+// node; the receiving node hashes the key onto the consistent-hash ring
+// (src/cluster/hash_ring.h) and, if another node owns it, forwards the same
+// call to that node with `forwarded_from` set to its own id. The owner then
+// executes it locally and never re-routes -- so forwarding cannot loop.
+//
+// Application outcomes (OK / NotFound / engine errors) travel inside the
+// reply's `code` (= engine::Status::Code) so a GET miss is an ordinary
+// answer; only a failed *call* (connect refused, deadline exceeded,
+// UNAVAILABLE) surfaces as a gRPC error, which the forwarding path maps to
+// Status::NetworkError and retries with exponential backoff + jitter.
+//
+// Compiled when CMake finds gRPC + protobuf (ENGINE_GRPC option); the plain-
+// TCP transport (src/cluster/tcp_transport.*) implements the same calls for
+// machines without them.
+syntax = "proto3";
+
+package engine.cluster;
+
+service ClusterService {
+  rpc Put(PutRequest) returns (OpReply);
+  rpc Get(GetRequest) returns (OpReply);
+  rpc Delete(DeleteRequest) returns (OpReply);
+
+  // Liveness probe: each node pings its peers on a timer; consecutive misses
+  // mark a peer DOWN.
+  rpc Heartbeat(HeartbeatRequest) returns (OpReply);
+
+  // Cluster health as this node sees it (what the CLI's HEALTH prints).
+  rpc Info(InfoRequest) returns (InfoReply);
+}
+
+message PutRequest {
+  string key = 1;
+  bytes value = 2;
+  string forwarded_from = 3;  // "" = straight from a client; else the forwarding node's id
+}
+
+message GetRequest {
+  string key = 1;
+  string forwarded_from = 2;
+}
+
+message DeleteRequest {
+  string key = 1;
+  string forwarded_from = 2;
+}
+
+message HeartbeatRequest {
+  string from_node_id = 1;
+}
+
+message OpReply {
+  int32 code = 1;        // engine::Status::Code (0 = OK, 1 = NotFound, ...)
+  string message = 2;
+  bytes value = 3;       // GET payload
+  string served_by = 4;  // node id whose engine executed the op
+}
+
+message InfoRequest {}
+
+message Member {
+  string node_id = 1;
+  string address = 2;
+  string state = 3;              // SELF | UP | DOWN | UNKNOWN
+  int64 ms_since_heartbeat = 4;  // -1 for self / never heard
+  bool is_self = 5;
+}
+
+message InfoReply {
+  int32 code = 1;
+  string message = 2;
+  string node_id = 3;
+  uint32 virtual_nodes = 4;
+  repeated Member members = 5;
+  uint64 client_requests = 6;
+  uint64 served_locally = 7;
+  uint64 forwarded_out = 8;
+  uint64 received_forwarded = 9;
+  uint64 forward_retries = 10;
+  uint64 forward_failures = 11;
+  uint64 memtable_keys = 12;
+  uint64 sstables = 13;
+  uint64 cache_hits = 14;
+  uint64 cache_misses = 15;
+}

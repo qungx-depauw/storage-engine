@@ -1,0 +1,45 @@
+# Local S3-compatible object store simulating the cloud bucket the proposal
+# targets. Used from Checkpoint 2 onward for real flush/fetch testing, and
+# as the offline fallback for the live demo ("If network issues occur in
+# Room 260, the object store will be running locally on my machine via
+# Docker").
+#
+# Originally this ran MinIO, but MinIO discontinued its free/open-source
+# edition and pulled the public `minio/minio` Docker Hub image in 2026
+# (they archived the open-source repo and moved to a paid "AIStor"
+# product) -- `docker pull minio/minio` now fails with "pull access
+# denied" for everyone, not just this machine. RustFS is a drop-in,
+# actively-maintained replacement: same S3 API, same default port 9000, so
+# MinioObjectStore (src/storage/minio_object_store.cc) needs zero code
+# changes -- it was always a generic hand-signed SigV4 S3 client, never
+# MinIO-specific. Only this compose file and the credentials/console port
+# changed.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.yml up -d
+#   Console: http://localhost:9001  (user/pass below)
+#   S3 API endpoint: http://localhost:9000
+
+services:
+  object-store:
+    image: rustfs/rustfs:latest
+    container_name: engine-object-store
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web console
+    environment:
+      RUSTFS_ACCESS_KEY: engine-admin
+      RUSTFS_SECRET_KEY: engine-secret-key
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+    volumes:
+      - object-store-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  object-store-data:
